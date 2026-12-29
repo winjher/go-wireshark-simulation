@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetShark Lab — Automatic Wireshark Simulation (Networking Fundamentals)</title>
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B132B'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-size='34'%3E%F0%9F%A6%88%3C/text%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#0B132B" />
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            brand: {
+              maroon: '#0B132B',
+              maroonDark: '#1C2541',
+              accent: '#733b37',
+              blush: '#f7e6e4',
+              blushHover: '#1C2541',
+              canvas: '#fcfaf9',
+              ink: '#241c1b',
+              muted: '#6b5e5c',
+              border: '#e5d8d6',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-canvas: #fcfaf9;
+      --bg-surface: #ffffff;
+      --bg-blush: #f7e6e4;
+      --text-ink: #241c1b;
+      --text-muted: #6b5e5c;
+      --border-color: #e5d8d6;
+      --scroll-track: #f5efee;
+      --scroll-thumb: #cbbab7;
+    }
+    html.dark {
+      --bg-canvas: #0b1120;
+      --bg-surface: #131c31;
+      --bg-blush: #1e293b;
+      --text-ink: #f1f5f9;
+      --text-muted: #94a3b8;
+      --border-color: #293548;
+      --scroll-track: #0f172a;
+      --scroll-thumb: #334155;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-ink);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Dark Mode Overrides */
+    html.dark .bg-white { background-color: var(--bg-surface) !important; color: var(--text-ink); }
+    html.dark .bg-brand-canvas { background-color: var(--bg-canvas) !important; }
+    html.dark .bg-brand-blush,
+    html.dark .bg-brand-blush\/70,
+    html.dark .bg-brand-blush\/50 { background-color: var(--bg-blush) !important; }
+    html.dark .text-brand-ink { color: var(--text-ink) !important; }
+    html.dark .text-brand-muted { color: var(--text-muted) !important; }
+    html.dark .text-brand-maroon { color: #e2e8f0 !important; }
+    html.dark .text-brand-accent { color: #fda4af !important; }
+    html.dark .border-brand-border,
+    html.dark .border-brand-border\/70 { border-color: var(--border-color) !important; }
+    html.dark .bg-slate-50,
+    html.dark .bg-slate-100 { background-color: #1e293b !important; color: #f1f5f9 !important; }
+    html.dark input,
+    html.dark select,
+    html.dark textarea {
+      background-color: #0f172a !important;
+      color: #f8fafc !important;
+      border-color: #334155 !important;
+    }
+    html.dark header .bg-white { background-color: #1e293b !important; color: #f8fafc !important; }
+    html.dark header button.bg-white { background-color: #38bdf8 !important; color: #0b1120 !important; }
+    html.dark .hover\:bg-brand-blush:hover { background-color: #1e293b !important; }
+
+    /* Wireshark-style Packet Row Colors */
+    .pkt-tcp { background-color: #e7e6ff; color: #1e1b4b; }
+    .pkt-udp { background-color: #daeeff; color: #0c4a6e; }
+    .pkt-http { background-color: #e4ffc7; color: #14532d; }
+    .pkt-dns { background-color: #d6f0ff; color: #082f49; }
+    .pkt-icmp { background-color: #fce0ff; color: #4a044e; }
+    .pkt-arp { background-color: #faf0d7; color: #451a03; }
+    .pkt-tls { background-color: #e8e2ff; color: #2e1065; }
+    .pkt-error { background-color: #1e293b; color: #fda4af; }
+
+    html.dark .pkt-tcp { background-color: #1e1b4b; color: #e0e7ff; }
+    html.dark .pkt-udp { background-color: #0c2d48; color: #bae6fd; }
+    html.dark .pkt-http { background-color: #14361d; color: #bbf7d0; }
+    html.dark .pkt-dns { background-color: #082f49; color: #e0f2fe; }
+    html.dark .pkt-icmp { background-color: #3b0764; color: #f5d0fe; }
+    html.dark .pkt-arp { background-color: #422006; color: #fef3c7; }
+    html.dark .pkt-tls { background-color: #2e1065; color: #ddd6fe; }
+    html.dark .pkt-error { background-color: #4c0519; color: #fecdd3; }
+
+    .pkt-selected {
+      outline: 2px solid #0B132B;
+      outline-offset: -2px;
+      font-weight: 600;
+    }
+    html.dark .pkt-selected {
+      outline: 2px solid #38bdf8;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--scroll-track); }
+    ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #0B132B; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-brand-canvas text-brand-ink">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Header -->
+  <header class="bg-brand-maroon text-white shadow-md sticky top-0 z-50">
+    <div class="max-w-[1600px] mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button type="button" onclick="openHamburgerMenu()" aria-label="Open menu" class="p-2 -ml-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 transition flex-shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0 border border-white/20 text-lg">🦈</div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg tracking-tight leading-none truncate">NetShark Lab</h1>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-400/20 text-cyan-200 border border-cyan-300/30">
+              Networking Fundamentals
+            </span>
+            <span id="capture-live-badge" class="hidden items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400 text-emerald-950 animate-pulse">
+              ● CAPTURING
+            </span>
+          </div>
+          <p class="text-[11px] text-white/80 truncate mt-0.5">Automatic Wireshark Packet Analysis Simulator (Modules W1–W7)</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation -->
+      <nav class="hidden xl:flex items-center bg-black/20 p-1 rounded-xl border border-white/10">
+        <button id="nav-capture-btn" type="button" onclick="switchView('capture')" class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 bg-white text-brand-maroon shadow-sm">
+          <span>🦈</span> Capture (W2–W5)
+          <span id="nav-pkt-count" class="px-1.5 py-0.2 rounded-full text-[11px] bg-brand-maroon/10 text-brand-maroon">0</span>
+        </button>
+        <button id="nav-osi-btn" type="button" onclick="switchView('osi')" class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 text-white/90 hover:bg-white/10">
+          <span>📦</span> OSI Model (W1)
+        </button>
+        <button id="nav-streams-btn" type="button" onclick="switchView('streams')" class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 text-white/90 hover:bg-white/10">
+          <span>🔗</span> Streams (W6)
+        </button>
+        <button id="nav-practice-btn" type="button" onclick="switchView('practice')" class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 text-white/90 hover:bg-white/10">
+          <span>🎯</span> Practice Lab (W7)
+        </button>
+        <button id="nav-analytics-btn" type="button" onclick="switchView('analytics')" class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 text-white/90 hover:bg-white/10">
+          <span>📊</span> Statistics
+        </button>
+      </nav>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <button id="theme-toggle-btn" type="button" onclick="toggleTheme()" aria-label="Toggle Light/Dark Mode" title="Toggle Light / Dark Mode" class="p-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/15 transition text-sm leading-none flex items-center justify-center">
+          <span id="theme-toggle-icon">🌙</span>
+        </button>
+
+        <button id="btn-header-toggle" type="button" onclick="toggleAutoCapture()" class="text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm transition flex items-center gap-1.5">
+          <span id="capture-dot" class="w-2 h-2 rounded-full bg-white"></span>
+          <span id="capture-btn-label">Start Capture</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Slide-Over Drawer: Course Modules W1–W7 & Capture Config -->
+  <div id="hamburger-backdrop" onclick="closeHamburgerMenu()" class="hidden fixed inset-0 z-[9980] bg-black/50 backdrop-blur-xs"></div>
+  <aside id="hamburger-drawer" class="hidden fixed top-0 left-0 bottom-0 z-[9985] w-80 max-w-[90vw] bg-brand-canvas text-brand-ink shadow-2xl flex flex-col border-r border-brand-border">
+    <div class="bg-brand-maroon text-white px-4 py-3.5 flex items-center justify-between">
+      <div>
+        <div class="text-sm font-bold">🦈 NetShark Lab</div>
+        <div class="text-[10px] text-cyan-200">Packet Analysis with Wireshark</div>
+      </div>
+      <button type="button" onclick="closeHamburgerMenu()" class="p-1.5 rounded-lg hover:bg-white/15" aria-label="Close menu">✕</button>
+    </div>
+
+    <div class="p-4 space-y-4 overflow-y-auto flex-1">
+      <!-- Theme Row -->
+      <div class="flex items-center justify-between bg-white border border-brand-border rounded-xl px-3 py-2.5">
+        <span class="text-xs font-bold text-brand-maroon">Appearance</span>
+        <button type="button" onclick="toggleTheme()" id="drawer-theme-btn" class="text-[11px] font-bold px-3 py-1 rounded-lg bg-brand-blush text-brand-ink border border-brand-border transition">
+          🌙 Dark Mode
+        </button>
+      </div>
+
+      <!-- Module Syllabus Guide -->
+      <div class="bg-white border border-brand-border rounded-xl p-3 space-y-2">
+        <div class="text-xs font-extrabold uppercase tracking-wide text-brand-maroon">Course Modules (NSRC Structure)</div>
+        <div class="space-y-1 text-xs">
+          <button type="button" onclick="closeHamburgerMenu(); switchView('osi');" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-brand-blush transition">
+            <div class="font-bold">Module W1</div>
+            <div class="text-[10px] text-brand-muted">Review of the OSI Model &amp; Encapsulation</div>
+          </button>
+          <button type="button" onclick="closeHamburgerMenu(); switchView('capture');" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-brand-blush transition">
+            <div class="font-bold">Module W2–W5</div>
+            <div class="text-[10px] text-brand-muted">Capture, Interface Tour, Review &amp; Filtering</div>
+          </button>
+          <button type="button" onclick="closeHamburgerMenu(); switchView('streams');" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-brand-blush transition">
+            <div class="font-bold">Module W6</div>
+            <div class="text-[10px] text-brand-muted">Following Streams &amp; Analyzing Protocols</div>
+          </button>
+          <button type="button" onclick="closeHamburgerMenu(); switchView('practice');" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-brand-blush transition">
+            <div class="font-bold">Module W7</div>
+            <div class="text-[10px] text-brand-muted">Practice Exercise &amp; Further Study</div>
+          </button>
+          <button type="button" onclick="closeHamburgerMenu(); switchView('analytics');" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-brand-blush transition">
+            <div class="font-bold">Protocol Hierarchy</div>
+            <div class="text-[10px] text-brand-muted">Traffic Statistics &amp; Charts</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Capture Engine Controls -->
+      <div class="bg-white border border-brand-border rounded-xl p-3 space-y-2.5">
+        <div class="text-xs font-bold text-brand-maroon">Automatic Capture Settings</div>
+        <div>
+          <label class="block text-[10px] font-semibold text-brand-muted uppercase mb-1">Network Interface</label>
+          <select id="drawer-interface" onchange="syncInterface(this.value)" class="w-full text-xs font-mono font-semibold bg-brand-canvas border border-brand-border rounded-lg px-2.5 py-1.5 outline-none">
+            <option value="eth0">eth0 — Ethernet (192.168.10.25)</option>
+            <option value="wlan0">wlan0 — Wi-Fi (10.0.12.44)</option>
+            <option value="lo">lo — Loopback (127.0.0.1)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[10px] font-semibold text-brand-muted uppercase mb-1">Auto-Capture Speed</label>
+          <select id="capture-speed" onchange="updateCaptureSpeed(this.value)" class="w-full text-xs font-semibold bg-brand-canvas border border-brand-border rounded-lg px-2.5 py-1.5 outline-none">
+            <option value="1800">Normal (1 pkt / 1.8s)</option>
+            <option value="800" selected>Fast (1 pkt / 0.8s)</option>
+            <option value="350">Burst (1 pkt / 0.35s)</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 pt-1">
+          <button type="button" onclick="injectScenario('handshake')" class="py-1.5 px-2 rounded-lg bg-brand-blush text-brand-accent text-[11px] font-bold hover:bg-brand-maroon hover:text-white transition">
+            + TCP + HTTP
+          </button>
+          <button type="button" onclick="injectScenario('dns')" class="py-1.5 px-2 rounded-lg bg-slate-100 text-brand-maroon text-[11px] font-bold hover:bg-slate-200 transition">
+            + DNS Lookup
+          </button>
+          <button type="button" onclick="injectScenario('icmp')" class="py-1.5 px-2 rounded-lg bg-slate-100 text-brand-maroon text-[11px] font-bold hover:bg-slate-200 transition">
+            + ICMP Ping
+          </button>
+          <button type="button" onclick="injectScenario('arp')" class="py-1.5 px-2 rounded-lg bg-slate-100 text-brand-maroon text-[11px] font-bold hover:bg-slate-200 transition">
+            + ARP Query
+          </button>
+        </div>
+      </div>
+
+      <!-- Export & Save -->
+      <div class="bg-white border border-brand-border rounded-xl p-2 space-y-1 text-xs font-semibold">
+        <button type="button" onclick="closeHamburgerMenu(); exportCaptureJSON();" class="w-full text-left px-3 py-2 rounded-lg hover:bg-brand-blush">💾 Save Capture (.json)</button>
+        <button type="button" onclick="closeHamburgerMenu(); exportCaptureCSV();" class="w-full text-left px-3 py-2 rounded-lg hover:bg-brand-blush">⬇️ Export Packet List (.csv)</button>
+        <button type="button" onclick="closeHamburgerMenu(); clearCapture();" class="w-full text-left px-3 py-2 rounded-lg text-red-700 hover:bg-red-50">🗑️ Clear All Packets</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 flex flex-col">
+
+    <!-- VIEW 1: WIRESHARK CAPTURE, INTERFACE, REVIEW & FILTER (Modules W2–W5) -->
+    <section id="view-capture" class="flex-1 flex flex-col lg:h-[calc(100vh-4rem)] overflow-hidden">
+      <!-- KPI Bar -->
+      <div class="bg-brand-canvas border-b border-brand-border px-4 py-2 grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div class="bg-white rounded-xl border border-brand-border px-3 py-1.5 flex items-center justify-between">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-brand-muted">Captured Packets</div>
+            <div id="kpi-total-pkts" class="text-base font-extrabold text-brand-maroon font-mono leading-tight">0</div>
+          </div>
+          <span class="text-lg">📦</span>
+        </div>
+        <div class="bg-white rounded-xl border border-brand-border px-3 py-1.5 flex items-center justify-between">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-brand-muted">Displayed</div>
+            <div id="kpi-displayed-pkts" class="text-base font-extrabold text-sky-700 font-mono leading-tight">0</div>
+          </div>
+          <span class="text-lg">🔍</span>
+        </div>
+        <div class="bg-white rounded-xl border border-brand-border px-3 py-1.5 flex items-center justify-between">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-brand-muted">TCP Streams</div>
+            <div id="kpi-stream-count" class="text-base font-extrabold text-indigo-700 font-mono leading-tight">0</div>
+          </div>
+          <span class="text-lg">🔗</span>
+        </div>
+        <div class="bg-white rounded-xl border border-brand-border px-3 py-1.5 flex items-center justify-between">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-brand-muted">Interface / IP</div>
+            <div id="kpi-interface-ip" class="text-xs font-extrabold text-emerald-700 font-mono leading-tight">eth0 • 192.168.10.25</div>
+          </div>
+          <span class="text-lg">🖧</span>
+        </div>
+      </div>
+
+      <!-- Wireshark Toolbar: Interface + Capture Filter + Display Filter -->
+      <div class="bg-white border-b border-brand-border px-4 py-2.5 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="toolbar-interface" onchange="syncInterface(this.value)" class="text-xs font-mono font-semibold bg-brand-canvas border border-brand-border rounded-lg px-2.5 py-1.5 outline-none">
+            <option value="eth0">eth0 (192.168.10.25)</option>
+            <option value="wlan0">wlan0 (10.0.12.44)</option>
+            <option value="lo">lo (127.0.0.1)</option>
+          </select>
+
+          <div class="flex items-center gap-1 bg-brand-canvas border border-brand-border rounded-lg px-2 py-1 text-xs">
+            <span class="text-[10px] font-bold uppercase text-brand-muted">Capture Filter:</span>
+            <input id="capture-filter-input" type="text" placeholder="e.g. tcp, udp, icmp, port 80, host 192.168.10.25" class="w-44 sm:w-56 font-mono text-xs bg-transparent outline-none" />
+          </div>
+
+          <div class="flex items-center gap-1.5 ml-auto">
+            <button type="button" onclick="toggleAutoCapture()" id="toolbar-capture-btn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">▶ Start</button>
+            <button type="button" onclick="stepSinglePacket()" class="px-3 py-1.5 rounded-lg bg-brand-canvas hover:bg-brand-blush border border-brand-border text-xs font-bold transition">+ Step</button>
+            <button type="button" onclick="clearCapture()" class="px-2.5 py-1.5 rounded-lg bg-brand-canvas hover:bg-red-50 border border-brand-border text-red-700 text-xs font-bold transition">Clear</button>
+            <button type="button" onclick="exportCaptureCSV()" class="px-2.5 py-1.5 rounded-lg bg-brand-maroon text-white text-xs font-bold hover:bg-brand-maroonDark transition">Save CSV</button>
+          </div>
+        </div>
+
+        <!-- Display Filter Bar (Module W5) -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex-1 min-w-[240px] flex items-center bg-brand-canvas border-2 border-brand-border focus-within:border-emerald-500 rounded-lg px-2.5 py-1.5" id="display-filter-box">
+            <span class="text-[11px] font-bold text-brand-muted mr-2">Display Filter:</span>
+            <input id="display-filter-input" type="text" oninput="applyDisplayFilter()" onkeydown="if(event.key==='Enter') applyDisplayFilter()" placeholder="Apply a display filter ... (e.g., tcp, http, dns, icmp, arp, ip.addr == 192.168.10.25, tcp.port == 80)" class="flex-1 font-mono text-xs bg-transparent outline-none" />
+            <button type="button" onclick="document.getElementById('display-filter-input').value=''; applyDisplayFilter();" class="text-xs text-brand-muted hover:text-brand-ink px-1" title="Clear filter">✕</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1 text-[10px] font-mono font-bold">
+            <button type="button" onclick="setQuickFilter('')" class="px-2 py-1 rounded bg-slate-100 hover:bg-brand-blush border border-brand-border">All</button>
+            <button type="button" onclick="setQuickFilter('tcp')" class="px-2 py-1 rounded pkt-tcp border border-brand-border">tcp</button>
+            <button type="button" onclick="setQuickFilter('http')" class="px-2 py-1 rounded pkt-http border border-brand-border">http</button>
+            <button type="button" onclick="setQuickFilter('dns')" class="px-2 py-1 rounded pkt-dns border border-brand-border">dns</button>
+            <button type="button" onclick="setQuickFilter('icmp')" class="px-2 py-1 rounded pkt-icmp border border-brand-border">icmp</button>
+            <button type="button" onclick="setQuickFilter('arp')" class="px-2 py-1 rounded pkt-arp border border-brand-border">arp</button>
+            <button type="button" onclick="setQuickFilter('tls')" class="px-2 py-1 rounded pkt-tls border border-brand-border">tls</button>
+            <button type="button" onclick="setQuickFilter('ip.addr == 192.168.10.25')" class="px-2 py-1 rounded bg-slate-100 hover:bg-brand-blush border border-brand-border">ip.addr</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3-Pane Classic Wireshark Layout (Module W3 & W4) -->
+      <div class="flex-1 flex flex-col min-h-0 overflow-hidden">
+        <!-- Pane 1: Packet List -->
+        <div class="flex-1 min-h-[200px] overflow-auto bg-white border-b-2 border-brand-border">
+          <table class="w-full text-left border-collapse font-mono text-[11px]">
+            <thead class="sticky top-0 z-10 bg-slate-100 text-brand-ink border-b border-brand-border select-none">
+              <tr>
+                <th class="px-2.5 py-1.5 w-14">No.</th>
+                <th class="px-2.5 py-1.5 w-24">Time</th>
+                <th class="px-2.5 py-1.5 w-36">Source</th>
+                <th class="px-2.5 py-1.5 w-36">Destination</th>
+                <th class="px-2.5 py-1.5 w-20">Protocol</th>
+                <th class="px-2.5 py-1.5 w-16">Length</th>
+                <th class="px-2.5 py-1.5">Info</th>
+              </tr>
+            </thead>
+            <tbody id="packet-list-body"></tbody>
+          </table>
+        </div>
+
+        <!-- Panes 2 & 3: Packet Details Tree + Hex/ASCII Bytes -->
+        <div class="h-[250px] lg:h-[265px] grid grid-cols-1 lg:grid-cols-2 min-h-0 overflow-hidden bg-brand-canvas">
+          <!-- Pane 2: Packet Details (OSI Encapsulation) -->
+          <div class="border-b lg:border-b-0 lg:border-r border-brand-border overflow-auto p-3 font-mono text-[11px] bg-white">
+            <div class="flex items-center justify-between mb-2 pb-1 border-b border-brand-border font-sans">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-brand-maroon">Packet Details (Encapsulation Layers)</span>
+              <button type="button" onclick="followSelectedStream()" id="btn-follow-stream" class="hidden text-[10px] font-bold px-2 py-0.5 rounded bg-brand-maroon text-white hover:bg-brand-maroonDark">
+                🔗 Follow TCP Stream
+              </button>
+            </div>
+            <div id="packet-details-tree" class="space-y-1 text-brand-ink">
+              <p class="text-brand-muted font-sans text-xs">Select a packet above to inspect its Frame, Ethernet II, IPv4, TCP/UDP, and Application layers.</p>
+            </div>
+          </div>
+
+          <!-- Pane 3: Packet Bytes (Hex + ASCII Dump) -->
+          <div class="overflow-auto p-3 font-mono text-[11px] bg-white">
+            <div class="flex items-center justify-between mb-2 pb-1 border-b border-brand-border font-sans">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-brand-maroon">Packet Bytes (Hex &amp; ASCII)</span>
+              <span id="packet-bytes-len" class="text-[10px] font-mono text-brand-muted">0 bytes</span>
+            </div>
+            <pre id="packet-bytes-dump" class="leading-relaxed whitespace-pre text-[11px] text-brand-ink">No packet selected.</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: MODULE W1 — OSI MODEL & ENCAPSULATION -->
+    <section id="view-osi" class="hidden flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-5">
+      <div class="bg-white rounded-2xl border border-brand-border shadow-sm overflow-hidden">
+        <div class="bg-brand-maroon text-white px-5 py-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold">Module W1: Review of the OSI Model &amp; Encapsulation</h2>
+            <p class="text-xs text-cyan-200">Click any layer to inspect its PDU, addressing, protocols, and how Wireshark displays it.</p>
+          </div>
+          <button type="button" onclick="switchView('capture')" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold">Go to Capture →</button>
+        </div>
+        <div class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div id="osi-layers-list" class="lg:col-span-5 space-y-2"></div>
+          <div id="osi-layer-detail" class="lg:col-span-7 bg-brand-canvas rounded-2xl border border-brand-border p-5 space-y-3"></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-brand-border p-5 space-y-3">
+        <h3 class="text-sm font-bold text-brand-maroon">Interactive Encapsulation Flow (HTTP GET Example)</h3>
+        <p class="text-xs text-brand-muted">As data moves down the sender’s stack, each layer wraps the upper layer’s payload with its own header (and trailer at Layer 2). Wireshark reads these headers from the outside in.</p>
+        <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11px] font-bold">
+          <span class="px-3 py-2 rounded-lg bg-amber-100 text-amber-900 border border-amber-300">L2 Ethernet Header (MAC)</span>
+          <span class="text-brand-muted">+</span>
+          <span class="px-3 py-2 rounded-lg bg-sky-100 text-sky-900 border border-sky-300">L3 IPv4 Header (IP)</span>
+          <span class="text-brand-muted">+</span>
+          <span class="px-3 py-2 rounded-lg bg-indigo-100 text-indigo-900 border border-indigo-300">L4 TCP Header (Ports)</span>
+          <span class="text-brand-muted">+</span>
+          <span class="px-3 py-2 rounded-lg bg-emerald-100 text-emerald-900 border border-emerald-300">L7 HTTP Data</span>
+          <span class="text-brand-muted">+</span>
+          <span class="px-3 py-2 rounded-lg bg-amber-100 text-amber-900 border border-amber-300">L2 FCS Trailer</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: MODULE W6 — FOLLOWING STREAMS & ANALYZING PROTOCOLS -->
+    <section id="view-streams" class="hidden flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-5">
+      <div class="bg-white rounded-2xl border border-brand-border shadow-sm overflow-hidden">
+        <div class="bg-brand-maroon text-white px-5 py-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold">Module W6: Following Streams &amp; Analyzing Protocols</h2>
+            <p class="text-xs text-cyan-200">Reassemble TCP conversations (Client → <span class="text-rose-300 font-semibold">Red</span>, Server → <span class="text-sky-300 font-semibold">Blue</span>) just like Wireshark’s Follow TCP Stream.</p>
+          </div>
+          <button type="button" onclick="injectScenario('handshake'); renderStreamsView();" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold">+ Generate HTTP Stream</button>
+        </div>
+        <div class="p-5 grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-4 space-y-2">
+            <div class="text-xs font-bold uppercase text-brand-muted mb-1">Captured Streams</div>
+            <div id="streams-list" class="space-y-2 max-h-[420px] overflow-auto"></div>
+          </div>
+          <div class="md:col-span-8 bg-slate-950 text-slate-100 rounded-2xl border border-slate-800 p-4 font-mono text-xs overflow-auto max-h-[440px]">
+            <div class="flex items-center justify-between pb-2 mb-3 border-b border-slate-800 text-[11px] font-sans text-slate-400">
+              <span id="stream-header-title">Select a stream on the left</span>
+              <span>ASCII View</span>
+            </div>
+            <div id="stream-content" class="space-y-2 whitespace-pre-wrap"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: MODULE W7 — PRACTICE EXERCISE & FURTHER STUDY -->
+    <section id="view-practice" class="hidden flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-5">
+      <div class="bg-white rounded-2xl border border-brand-border shadow-sm overflow-hidden">
+        <div class="bg-brand-maroon text-white px-5 py-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold">Module W7: Practice Exercise &amp; Further Study</h2>
+            <p class="text-xs text-cyan-200">Complete hands-on Wireshark tasks using your live captured packets.</p>
+          </div>
+          <span id="practice-progress" class="px-3 py-1 rounded-full bg-white/15 text-xs font-bold">0 / 4 Completed</span>
+        </div>
+        <div id="practice-tasks-container" class="p-5 space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: STATISTICS & PROTOCOL HIERARCHY -->
+    <section id="view-analytics" class="hidden flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6">
+      <div class="bg-white rounded-2xl border border-brand-border shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-brand-border flex flex-wrap items-center justify-between gap-3 bg-brand-canvas">
+          <div>
+            <h2 class="text-lg font-bold">Wireshark Protocol Statistics</h2>
+            <p class="text-xs text-brand-muted">Live breakdown of captured packets by protocol and top IP addresses.</p>
+          </div>
+          <button type="button" onclick="exportCaptureCSV()" class="px-3.5 py-2 rounded-xl bg-brand-maroon text-white text-xs font-bold hover:bg-brand-maroonDark">⬇️ Export CSV</button>
+        </div>
+        <div class="p-5 grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="rounded-2xl border border-brand-border p-4">
+            <h3 class="text-xs font-bold uppercase text-brand-maroon mb-3">Packets by Protocol</h3>
+            <div class="relative h-64"><canvas id="chart-protocol"></canvas></div>
+          </div>
+          <div class="rounded-2xl border border-brand-border p-4">
+            <h3 class="text-xs font-bold uppercase text-brand-maroon mb-3">Top Source IP Addresses</h3>
+            <div class="relative h-64"><canvas id="chart-ips"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="xl:hidden sticky bottom-0 z-50 bg-white border-t border-brand-border grid grid-cols-5 py-1.5 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+    <button id="mob-nav-capture" type="button" onclick="switchView('capture')" class="flex flex-col items-center gap-0.5 py-1 text-brand-maroon font-bold text-[10px]"><span>🦈</span><span>Capture</span></button>
+    <button id="mob-nav-osi" type="button" onclick="switchView('osi')" class="flex flex-col items-center gap-0.5 py-1 text-brand-muted font-semibold text-[10px]"><span>📦</span><span>OSI</span></button>
+    <button id="mob-nav-streams" type="button" onclick="switchView('streams')" class="flex flex-col items-center gap-0.5 py-1 text-brand-muted font-semibold text-[10px]"><span>🔗</span><span>Streams</span></button>
+    <button id="mob-nav-practice" type="button" onclick="switchView('practice')" class="flex flex-col items-center gap-0.5 py-1 text-brand-muted font-semibold text-[10px]"><span>🎯</span><span>Lab</span></button>
+    <button id="mob-nav-analytics" type="button" onclick="switchView('analytics')" class="flex flex-col items-center gap-0.5 py-1 text-brand-muted font-semibold text-[10px]"><span>📊</span><span>Stats</span></button>
+  </nav>
+
+  <script>
+    // ======================================================
+    // 0. THEME & HELPERS
+    // ======================================================
+    const THEME_KEY = 'netshark_theme';
+
+    function escapeHtml(v) {
+      return String(v ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function applyTheme(theme) {
+      const isDark = theme === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      const icon = document.getElementById('theme-toggle-icon');
+      const dBtn = document.getElementById('drawer-theme-btn');
+      if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+      if (dBtn) dBtn.textContent = isDark ? '☀️ Light Mode' : '🌙 Dark Mode';
+      try { localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light'); } catch (_) {}
+      if (protoChart || ipChart) renderAnalytics();
+    }
+
+    function toggleTheme() {
+      applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+    }
+
+    (function initTheme() {
+      try {
+        const saved = localStorage.getItem(THEME_KEY);
+        if (saved === 'dark') document.documentElement.classList.add('dark');
+      } catch (_) {}
+    })();
+
+    function showToast(msg, type = 'info') {
+      const colors = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        warning: 'bg-amber-900 text-white border-amber-700',
+        error: 'bg-red-900 text-white border-red-700',
+        info: 'bg-brand-maroon text-white border-slate-700'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-xs font-semibold transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      document.getElementById('toast-container').appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2800);
+    }
+
+    // ======================================================
+    // 1. STATE & NETWORK INTERFACES
+    // ======================================================
+    const INTERFACES = {
+      eth0: { name: 'eth0', ip: '192.168.10.25', mac: '00:1a:2b:3c:4d:5e', gwIp: '192.168.10.1', gwMac: 'aa:bb:cc:dd:ee:01' },
+      wlan0: { name: 'wlan0', ip: '10.0.12.44', mac: '24:4b:fe:11:22:33', gwIp: '10.0.12.1', gwMac: 'f0:9f:c2:88:77:01' },
+      lo: { name: 'lo', ip: '127.0.0.1', mac: '00:00:00:00:00:00', gwIp: '127.0.0.1', gwMac: '00:00:00:00:00:00' }
+    };
+
+    let currentIface = 'eth0';
+    let packets = [];
+    let filteredPackets = [];
+    let selectedPacketNo = null;
+    let selectedStreamId = 0;
+    let streamCounter = 0;
+    let captureTimer = null;
+    let captureSpeedMs = 800;
+    let startTimeMs = Date.now();
+    let protoChart = null, ipChart = null;
+    let completedTasks = new Set();
+
+    // ======================================================
+    // 2. OSI MODEL DATA (Module W1)
+    // ======================================================
+    const OSI_LAYERS = [
+      { num: 7, name: 'Application', pdu: 'Data', protocols: 'HTTP, HTTPS/TLS, DNS, SSH, DHCP, SMTP', addr: 'URL / Domain / Service', desc: 'Interfaces directly with user applications. Wireshark decodes HTTP GET/POST headers, DNS queries, and TLS handshakes here.', filter: 'http || dns || tls' },
+      { num: 6, name: 'Presentation', pdu: 'Data', protocols: 'TLS/SSL, ASCII, JSON, JPEG', addr: 'Format / Encryption', desc: 'Handles data formatting, compression, and encryption (such as TLS records that encrypt HTTP into HTTPS).', filter: 'tls' },
+      { num: 5, name: 'Session', pdu: 'Data', protocols: 'NetBIOS, RPC, SIP', addr: 'Session ID', desc: 'Establishes, manages, and terminates sessions between applications.', filter: 'tcp.stream eq 0' },
+      { num: 4, name: 'Transport', pdu: 'Segment / Datagram', protocols: 'TCP, UDP', addr: 'Port Numbers (e.g., 80, 443, 53)', desc: 'Provides end-to-end delivery. TCP uses a 3-way handshake (SYN, SYN-ACK, ACK) for reliability; UDP is connectionless and fast.', filter: 'tcp || udp' },
+      { num: 3, name: 'Network', pdu: 'Packet', protocols: 'IPv4, IPv6, ICMP', addr: 'IP Address (e.g., 192.168.10.25)', desc: 'Handles logical addressing and routing across networks. ICMP ping messages also operate at Layer 3.', filter: 'ip || icmp' },
+      { num: 2, name: 'Data Link', pdu: 'Frame', protocols: 'Ethernet II, Wi-Fi (802.11), ARP', addr: 'MAC Address (48-bit hex)', desc: 'Delivers frames on the local LAN segment using MAC addresses. ARP maps IPv4 addresses to MAC addresses.', filter: 'arp || eth' },
+      { num: 1, name: 'Physical', pdu: 'Bits', protocols: 'Ethernet PHY, Fiber, Radio', addr: 'Voltage / Light / RF', desc: 'Transmits raw bits over physical media. Wireshark captures frames from the NIC driver and shows total byte length.', filter: 'frame.len > 60' },
+    ];
+    let selectedOsiNum = 7;
+
+    function renderOsiView() {
+      document.getElementById('osi-layers-list').innerHTML = OSI_LAYERS.map(l => {
+        const active = l.num === selectedOsiNum;
+        return `<button type="button" onclick="selectedOsiNum=${l.num}; renderOsiView();" class="w-full text-left px-4 py-2.5 rounded-xl border-2 transition flex items-center justify-between ${active ? 'bg-brand-blush border-brand-maroon shadow-sm' : 'bg-white border-brand-border hover:border-brand-maroon/40'}">
+          <div class="flex items-center gap-3">
+            <span class="w-7 h-7 rounded-lg bg-brand-maroon text-white font-mono font-bold text-xs flex items-center justify-center">L${l.num}</span>
+            <div>
+              <div class="text-xs font-bold">${escapeHtml(l.name)} Layer</div>
+              <div class="text-[10px] text-brand-muted font-mono">PDU: ${escapeHtml(l.pdu)}</div>
+            </div>
+          </div>
+          <span class="text-xs text-brand-muted">→</span>
+        </button>`;
+      }).join('');
+
+      const cur = OSI_LAYERS.find(l => l.num === selectedOsiNum) || OSI_LAYERS[0];
+      document.getElementById('osi-layer-detail').innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="px-2.5 py-1 rounded-full bg-brand-maroon text-white font-mono text-xs font-bold">Layer ${cur.num} • ${escapeHtml(cur.name)}</span>
+          <span class="text-xs font-mono font-bold text-brand-accent">PDU: ${escapeHtml(cur.pdu)}</span>
+        </div>
+        <p class="text-sm leading-relaxed text-brand-ink">${escapeHtml(cur.desc)}</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <div class="bg-white rounded-xl border border-brand-border p-3">
+            <div class="text-[10px] font-bold uppercase text-brand-muted">Key Protocols</div>
+            <div class="text-xs font-mono font-semibold mt-1">${escapeHtml(cur.protocols)}</div>
+          </div>
+          <div class="bg-white rounded-xl border border-brand-border p-3">
+            <div class="text-[10px] font-bold uppercase text-brand-muted">Addressing</div>
+            <div class="text-xs font-mono font-semibold mt-1">${escapeHtml(cur.addr)}</div>
+          </div>
+        </div>
+        <div class="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-brand-border">
+          <div class="text-xs">Try filter in Wireshark: <code class="font-mono font-bold px-2 py-0.5 rounded bg-brand-blush text-brand-accent">${escapeHtml(cur.filter)}</code></div>
+          <button type="button" onclick="setQuickFilter('${escapeHtml(cur.filter)}'); switchView('capture');" class="px-3 py-1.5 rounded-lg bg-brand-maroon text-white text-xs font-bold hover:bg-brand-maroonDark">Apply Filter →</button>
+        </div>
+      `;
+    }
+
+    // ======================================================
+    // 3. PACKET GENERATOR & AUTOMATIC SCENARIOS
+    // ======================================================
+    function makeHexDump(str) {
+      const bytes = [];
+      for (let i = 0; i < str.length; i++) bytes.push(str.charCodeAt(i) & 0xff);
+      while (bytes.length < 54) bytes.push((bytes.length * 13 + 7) & 0xff);
+      let out = '';
+      for (let i = 0; i < bytes.length; i += 16) {
+        const offset = i.toString(16).padStart(4, '0');
+        const chunk = bytes.slice(i, i + 16);
+        const hex = chunk.map(b => b.toString(16).padStart(2, '0')).join(' ').padEnd(47, ' ');
+        const ascii = chunk.map(b => (b >= 32 && b <= 126) ? String.fromCharCode(b) : '.').join('');
+        out += `${offset}   ${hex}   ${ascii}\n`;
+      }
+      return { text: out.trimEnd(), length: bytes.length };
+    }
+
+    function addPacket(p) {
+      const capFilter = (document.getElementById('capture-filter-input')?.value || '').trim().toLowerCase();
+      if (capFilter && !matchesCaptureFilter(p, capFilter)) return null;
+
+      const no = packets.length + 1;
+      const elapsed = ((Date.now() - startTimeMs) / 1000).toFixed(6);
+      const rawText = p.payload || `${p.protocol} ${p.src} -> ${p.dst} ${p.info}`;
+      const hex = makeHexDump(rawText);
+      const full = {
+        no,
+        time: elapsed,
+        src: p.src,
+        dst: p.dst,
+        srcMac: p.srcMac || INTERFACES[currentIface].mac,
+        dstMac: p.dstMac || INTERFACES[currentIface].gwMac,
+        srcPort: p.srcPort || null,
+        dstPort: p.dstPort || null,
+        protocol: p.protocol,
+        length: p.length || hex.length,
+        info: p.info,
+        flags: p.flags || '',
+        ttl: p.ttl || 64,
+        streamId: (p.streamId !== undefined) ? p.streamId : null,
+        direction: p.direction || 'client',
+        payload: p.payload || '',
+        hexText: hex.text,
+        cssClass: p.cssClass || 'pkt-tcp',
+        summary: p.summary || ''
+      };
+      packets.push(full);
+      if (selectedPacketNo === null) selectedPacketNo = full.no;
+      return full;
+    }
+
+    function matchesCaptureFilter(p, expr) {
+      const proto = p.protocol.toLowerCase();
+      if (expr === 'tcp' || expr === 'udp' || expr === 'icmp' || expr === 'arp' || expr === 'http' || expr === 'dns' || expr === 'tls') {
+        return proto === expr;
+      }
+      if (expr.startsWith('port ')) {
+        const port = Number(expr.replace('port ', '').trim());
+        return p.srcPort === port || p.dstPort === port;
+      }
+      if (expr.startsWith('host ')) {
+        const host = expr.replace('host ', '').trim();
+        return p.src === host || p.dst === host;
+      }
+      return true;
+    }
+
+    function injectScenario(type, silent = false) {
+      const iface = INTERFACES[currentIface];
+      if (type === 'arp') {
+        addPacket({
+          src: iface.mac, dst: 'Broadcast', srcMac: iface.mac, dstMac: 'ff:ff:ff:ff:ff:ff',
+          protocol: 'ARP', length: 42, cssClass: 'pkt-arp',
+          info: `Who has ${iface.gwIp}? Tell ${iface.ip}`,
+          payload: `ARP Request ${iface.ip} asks for ${iface.gwIp}`
+        });
+        addPacket({
+          src: iface.gwMac, dst: iface.mac, srcMac: iface.gwMac, dstMac: iface.mac,
+          protocol: 'ARP', length: 42, cssClass: 'pkt-arp',
+          info: `${iface.gwIp} is at ${iface.gwMac}`,
+          payload: `ARP Reply ${iface.gwIp} is-at ${iface.gwMac}`
+        });
+      } else if (type === 'dns') {
+        const sport = 51000 + Math.floor(Math.random() * 8000);
+        const domains = ['nsrc.org', 'example.edu.ph', 'wireshark.org', 'cvsu.edu.ph'];
+        const domain = domains[Math.floor(Math.random() * domains.length)];
+        const tx = Math.floor(Math.random() * 65535).toString(16).padStart(4, '0');
+        addPacket({
+          src: iface.ip, dst: '8.8.8.8', srcPort: sport, dstPort: 53,
+          protocol: 'DNS', length: 74, cssClass: 'pkt-dns',
+          info: `Standard query 0x${tx} A ${domain}`,
+          payload: `DNS Query 0x${tx} A ${domain}`
+        });
+        addPacket({
+          src: '8.8.8.8', dst: iface.ip, srcPort: 53, dstPort: sport,
+          protocol: 'DNS', length: 90, cssClass: 'pkt-dns',
+          info: `Standard query response 0x${tx} A ${domain} A 93.184.216.34`,
+          payload: `DNS Response 0x${tx} ${domain} -> 93.184.216.34`
+        });
+      } else if (type === 'icmp') {
+        const seq = Math.floor(1 + Math.random() * 20);
+        addPacket({
+          src: iface.ip, dst: '1.1.1.1', protocol: 'ICMP', length: 74, cssClass: 'pkt-icmp',
+          info: `Echo (ping) request  id=0x0042, seq=${seq}/256, ttl=64`,
+          payload: `ICMP Echo Request seq=${seq} abcdefghijklmnopqrstuvwabcdefghi`
+        });
+        addPacket({
+          src: '1.1.1.1', dst: iface.ip, srcMac: iface.gwMac, dstMac: iface.mac,
+          protocol: 'ICMP', length: 74, cssClass: 'pkt-icmp', ttl: 56,
+          info: `Echo (ping) reply    id=0x0042, seq=${seq}/256, ttl=56`,
+          payload: `ICMP Echo Reply seq=${seq} abcdefghijklmnopqrstuvwabcdefghi`
+        });
+      } else if (type === 'tls') {
+        const sid = streamCounter++;
+        const sport = 49200 + Math.floor(Math.random() * 5000);
+        const srv = '104.21.48.10';
+        addPacket({ src: iface.ip, dst: srv, srcPort: sport, dstPort: 443, protocol: 'TCP', flags: '[SYN]', streamId: sid, direction: 'client', length: 66, cssClass: 'pkt-tcp', info: `${sport} → 443 [SYN] Seq=0 Win=64240` });
+        addPacket({ src: srv, dst: iface.ip, srcPort: 443, dstPort: sport, protocol: 'TCP', flags: '[SYN, ACK]', streamId: sid, direction: 'server', length: 66, cssClass: 'pkt-tcp', info: `443 → ${sport} [SYN, ACK] Seq=0 Ack=1` });
+        addPacket({ src: iface.ip, dst: srv, srcPort: sport, dstPort: 443, protocol: 'TCP', flags: '[ACK]', streamId: sid, direction: 'client', length: 54, cssClass: 'pkt-tcp', info: `${sport} → 443 [ACK] Seq=1 Ack=1` });
+        addPacket({ src: iface.ip, dst: srv, srcPort: sport, dstPort: 443, protocol: 'TLS', streamId: sid, direction: 'client', length: 248, cssClass: 'pkt-tls', info: 'Client Hello (SNI=portal.example.edu)', payload: '[Encrypted TLSv1.3 Client Hello]' });
+        addPacket({ src: srv, dst: iface.ip, srcPort: 443, dstPort: sport, protocol: 'TLS', streamId: sid, direction: 'server', length: 1280, cssClass: 'pkt-tls', info: 'Server Hello, Change Cipher Spec, Application Data', payload: '[Encrypted TLSv1.3 Application Data]' });
+      } else {
+        // Default: TCP 3-way handshake + HTTP GET / 200 OK
+        const sid = streamCounter++;
+        const sport = 50000 + Math.floor(Math.random() * 8000);
+        const srv = '93.184.216.34';
+        const getPayload = `GET /index.html HTTP/1.1\r\nHost: example.edu\r\nUser-Agent: NetSharkLab/2026\r\nAccept: text/html\r\n\r\n`;
+        const respPayload = `HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nServer: Apache/2.4\r\n\r\n<html><body><h1>Networking Fundamentals Lab</h1></body></html>`;
+        addPacket({ src: iface.ip, dst: srv, srcPort: sport, dstPort: 80, protocol: 'TCP', flags: '[SYN]', streamId: sid, direction: 'client', length: 66, cssClass: 'pkt-tcp', info: `${sport} → 80 [SYN] Seq=0 Win=64240 Len=0` });
+        addPacket({ src: srv, dst: iface.ip, srcMac: iface.gwMac, dstMac: iface.mac, srcPort: 80, dstPort: sport, protocol: 'TCP', flags: '[SYN, ACK]', streamId: sid, direction: 'server', length: 66, cssClass: 'pkt-tcp', info: `80 → ${sport} [SYN, ACK] Seq=0 Ack=1 Win=65160 Len=0` });
+        addPacket({ src: iface.ip, dst: srv, srcPort: sport, dstPort: 80, protocol: 'TCP', flags: '[ACK]', streamId: sid, direction: 'client', length: 54, cssClass: 'pkt-tcp', info: `${sport} → 80 [ACK] Seq=1 Ack=1 Win=64240 Len=0` });
+        addPacket({ src: iface.ip, dst: srv, srcPort: sport, dstPort: 80, protocol: 'HTTP', streamId: sid, direction: 'client', length: 142, cssClass: 'pkt-http', info: 'GET /index.html HTTP/1.1', payload: getPayload });
+        addPacket({ src: srv, dst: iface.ip, srcMac: iface.gwMac, dstMac: iface.mac, srcPort: 80, dstPort: sport, protocol: 'HTTP', streamId: sid, direction: 'server', length: 218, cssClass: 'pkt-http', info: 'HTTP/1.1 200 OK  (text/html)', payload: respPayload });
+        addPacket({ src: iface.ip, dst: srv, srcPort: sport, dstPort: 80, protocol: 'TCP', flags: '[FIN, ACK]', streamId: sid, direction: 'client', length: 54, cssClass: 'pkt-tcp', info: `${sport} → 80 [FIN, ACK] Seq=89 Ack=165` });
+      }
+      applyDisplayFilter();
+      if (!silent) showToast(`Injected ${type.toUpperCase()} traffic sequence.`, 'success');
+    }
+
+    function stepSinglePacket() {
+      const pool = ['arp', 'dns', 'icmp', 'handshake', 'tls'];
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      injectScenario(pick, true);
+    }
+
+    function toggleAutoCapture() {
+      const hdrBtn = document.getElementById('btn-header-toggle');
+      const hdrLbl = document.getElementById('capture-btn-label');
+      const tblBtn = document.getElementById('toolbar-capture-btn');
+      const badge = document.getElementById('capture-live-badge');
+
+      if (captureTimer) {
+        clearInterval(captureTimer);
+        captureTimer = null;
+        hdrBtn.className = 'text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm transition flex items-center gap-1.5';
+        hdrLbl.textContent = 'Start Capture';
+        tblBtn.textContent = '▶ Start';
+        tblBtn.className = 'px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition';
+        badge.classList.add('hidden'); badge.classList.remove('inline-flex');
+        showToast('Automatic capture stopped.', 'info');
+        return;
+      }
+
+      captureTimer = setInterval(() => stepSinglePacket(), captureSpeedMs);
+      hdrBtn.className = 'text-xs font-bold px-3 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white shadow-sm transition flex items-center gap-1.5';
+      hdrLbl.textContent = 'Stop Capture';
+      tblBtn.textContent = '■ Stop';
+      tblBtn.className = 'px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition';
+      badge.classList.remove('hidden'); badge.classList.add('inline-flex');
+      showToast(`Live automatic capture started on ${currentIface}.`, 'success');
+    }
+
+    function updateCaptureSpeed(ms) {
+      captureSpeedMs = Number(ms) || 800;
+      if (captureTimer) {
+        clearInterval(captureTimer);
+        captureTimer = setInterval(() => stepSinglePacket(), captureSpeedMs);
+      }
+    }
+
+    function syncInterface(name) {
+      currentIface = INTERFACES[name] ? name : 'eth0';
+      document.getElementById('toolbar-interface').value = currentIface;
+      document.getElementById('drawer-interface').value = currentIface;
+      document.getElementById('kpi-interface-ip').textContent = `${currentIface} • ${INTERFACES[currentIface].ip}`;
+      showToast(`Switched capture interface to ${currentIface}.`, 'info');
+    }
+
+    function clearCapture() {
+      packets = [];
+      filteredPackets = [];
+      selectedPacketNo = null;
+      streamCounter = 0;
+      startTimeMs = Date.now();
+      applyDisplayFilter();
+      document.getElementById('packet-details-tree').innerHTML = '<p class="text-brand-muted font-sans text-xs">Capture cleared. Click Start Capture or + Step to capture packets.</p>';
+      document.getElementById('packet-bytes-dump').textContent = 'No packet selected.';
+      document.getElementById('packet-bytes-len').textContent = '0 bytes';
+      document.getElementById('btn-follow-stream').classList.add('hidden');
+      showToast('Packet buffer cleared.', 'warning');
+    }
+
+    // ======================================================
+    // 4. DISPLAY FILTER ENGINE (Module W5)
+    // ======================================================
+    function setQuickFilter(expr) {
+      document.getElementById('display-filter-input').value = expr;
+      applyDisplayFilter();
+    }
+
+    function matchesDisplayFilter(p, expr) {
+      if (!expr) return true;
+      const e = expr.trim().toLowerCase();
+      if (e.includes('||')) return e.split('||').some(part => matchesDisplayFilter(p, part));
+      if (e.includes('&&')) return e.split('&&').every(part => matchesDisplayFilter(p, part));
+
+      if (e === 'tcp' || e === 'udp' || e === 'http' || e === 'dns' || e === 'icmp' || e === 'arp' || e === 'tls') {
+        return p.protocol.toLowerCase() === e;
+      }
+      if (e === 'ip') return p.protocol !== 'ARP';
+      if (e === 'eth') return true;
+      if (e.startsWith('ip.addr ==')) {
+        const val = e.split('==')[1].trim();
+        return p.src === val || p.dst === val;
+      }
+      if (e.startsWith('ip.src ==')) return p.src === e.split('==')[1].trim();
+      if (e.startsWith('ip.dst ==')) return p.dst === e.split('==')[1].trim();
+      if (e.startsWith('tcp.port ==') || e.startsWith('udp.port ==')) {
+        const port = Number(e.split('==')[1].trim());
+        return p.srcPort === port || p.dstPort === port;
+      }
+      if (e.startsWith('tcp.stream eq')) {
+        const sid = Number(e.replace('tcp.stream eq', '').trim());
+        return p.streamId === sid;
+      }
+      if (e.startsWith('frame.len >')) {
+        const min = Number(e.split('>')[1].trim());
+        return p.length > min;
+      }
+      return `${p.protocol} ${p.src} ${p.dst} ${p.info}`.toLowerCase().includes(e);
+    }
+
+    function applyDisplayFilter() {
+      const expr = document.getElementById('display-filter-input').value.trim();
+      const box = document.getElementById('display-filter-box');
+      filteredPackets = packets.filter(p => matchesDisplayFilter(p, expr));
+      if (box) {
+        box.classList.toggle('border-emerald-500', expr.length > 0 && filteredPackets.length > 0);
+        box.classList.toggle('border-red-400', expr.length > 0 && filteredPackets.length === 0);
+      }
+      updateKPIs();
+      renderPacketList();
+      if (expr) checkPracticeTasks(expr);
+    }
+
+    function updateKPIs() {
+      document.getElementById('kpi-total-pkts').textContent = packets.length;
+      document.getElementById('kpi-displayed-pkts').textContent = filteredPackets.length;
+      document.getElementById('kpi-stream-count').textContent = streamCounter;
+      document.getElementById('nav-pkt-count').textContent = packets.length;
+    }
+
+    function renderPacketList() {
+      const tbody = document.getElementById('packet-list-body');
+      if (!filteredPackets.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-10 text-center font-sans text-xs text-brand-muted">No packets match the current display filter.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = filteredPackets.map(p => {
+        const sel = p.no === selectedPacketNo ? 'pkt-selected' : '';
+        return `<tr onclick="selectPacket(${p.no})" class="${p.cssClass} ${sel} border-b border-black/5 cursor-pointer hover:brightness-95 transition">
+          <td class="px-2.5 py-1">${p.no}</td>
+          <td class="px-2.5 py-1">${p.time}</td>
+          <td class="px-2.5 py-1">${escapeHtml(p.src)}</td>
+          <td class="px-2.5 py-1">${escapeHtml(p.dst)}</td>
+          <td class="px-2.5 py-1 font-bold">${escapeHtml(p.protocol)}</td>
+          <td class="px-2.5 py-1">${p.length}</td>
+          <td class="px-2.5 py-1 whitespace-nowrap">${escapeHtml(p.info)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function selectPacket(no) {
+      selectedPacketNo = no;
+      const p = packets.find(x => x.no === no);
+      renderPacketList();
+      if (!p) return;
+
+      const followBtn = document.getElementById('btn-follow-stream');
+      if (p.streamId !== null) followBtn.classList.remove('hidden');
+      else followBtn.classList.add('hidden');
+
+      const l3Block = p.protocol === 'ARP'
+        ? `<details open class="bg-amber-50/70 dark:bg-amber-950/30 rounded-lg px-2 py-1 border border-brand-border/50">
+             <summary class="font-bold cursor-pointer">Address Resolution Protocol (ARP)</summary>
+             <div class="pl-4 pt-1 space-y-0.5">
+               <div>Sender IP: ${escapeHtml(INTERFACES[currentIface].ip)} (${escapeHtml(p.srcMac)})</div>
+               <div>Target IP: ${escapeHtml(INTERFACES[currentIface].gwIp)} (${escapeHtml(p.dstMac)})</div>
+               <div>Info: ${escapeHtml(p.info)}</div>
+             </div>
+           </details>`
+        : `<details open class="bg-sky-50/70 dark:bg-sky-950/30 rounded-lg px-2 py-1 border border-brand-border/50">
+             <summary class="font-bold cursor-pointer">Internet Protocol Version 4, Src: ${escapeHtml(p.src)}, Dst: ${escapeHtml(p.dst)}</summary>
+             <div class="pl-4 pt-1 space-y-0.5">
+               <div>Version: 4 • Header Length: 20 bytes</div>
+               <div>Time to Live (TTL): ${p.ttl}</div>
+               <div>Protocol: ${p.protocol === 'ICMP' ? 'ICMP (1)' : (p.protocol === 'DNS' ? 'UDP (17)' : 'TCP (6)')}</div>
+               <div>Source Address: ${escapeHtml(p.src)}</div>
+               <div>Destination Address: ${escapeHtml(p.dst)}</div>
+             </div>
+           </details>`;
+
+      const l4Block = p.srcPort
+        ? `<details open class="bg-indigo-50/70 dark:bg-indigo-950/30 rounded-lg px-2 py-1 border border-brand-border/50">
+             <summary class="font-bold cursor-pointer">${p.protocol === 'DNS' ? 'User Datagram Protocol' : 'Transmission Control Protocol'}, Src Port: ${p.srcPort}, Dst Port: ${p.dstPort}</summary>
+             <div class="pl-4 pt-1 space-y-0.5">
+               <div>Source Port: ${p.srcPort}</div>
+               <div>Destination Port: ${p.dstPort}</div>
+               ${p.flags ? `<div>Flags: ${escapeHtml(p.flags)}</div>` : ''}
+               ${p.streamId !== null ? `<div>[Stream index: ${p.streamId}]</div>` : ''}
+             </div>
+           </details>`
+        : '';
+
+      const l7Block = p.payload
+        ? `<details open class="bg-emerald-50/70 dark:bg-emerald-950/30 rounded-lg px-2 py-1 border border-brand-border/50">
+             <summary class="font-bold cursor-pointer">${escapeHtml(p.protocol)} Payload / Application Layer</summary>
+             <pre class="pl-4 pt-1 whitespace-pre-wrap text-[10px]">${escapeHtml(p.payload)}</pre>
+           </details>`
+        : '';
+
+      document.getElementById('packet-details-tree').innerHTML = `
+        <details open class="bg-slate-50 dark:bg-slate-800/60 rounded-lg px-2 py-1 border border-brand-border/50">
+          <summary class="font-bold cursor-pointer">Frame ${p.no}: ${p.length} bytes on wire (${p.length * 8} bits)</summary>
+          <div class="pl-4 pt-1 space-y-0.5">
+            <div>Interface: ${escapeHtml(currentIface)}</div>
+            <div>Arrival Time: ${p.time} seconds</div>
+          </div>
+        </details>
+        <details class="bg-amber-50/40 dark:bg-slate-800/40 rounded-lg px-2 py-1 border border-brand-border/50">
+          <summary class="font-bold cursor-pointer">Ethernet II, Src: ${escapeHtml(p.srcMac)}, Dst: ${escapeHtml(p.dstMac)}</summary>
+          <div class="pl-4 pt-1 space-y-0.5">
+            <div>Destination: ${escapeHtml(p.dstMac)}</div>
+            <div>Source: ${escapeHtml(p.srcMac)}</div>
+            <div>Type: ${p.protocol === 'ARP' ? 'ARP (0x0806)' : 'IPv4 (0x0800)'}</div>
+          </div>
+        </details>
+        ${l3Block}
+        ${l4Block}
+        ${l7Block}
+      `;
+
+      document.getElementById('packet-bytes-dump').textContent = p.hexText;
+      document.getElementById('packet-bytes-len').textContent = `${p.length} bytes`;
+    }
+
+    function followSelectedStream() {
+      const p = packets.find(x => x.no === selectedPacketNo);
+      if (!p || p.streamId === null) return;
+      selectedStreamId = p.streamId;
+      completedTasks.add('stream');
+      renderPracticeView();
+      switchView('streams');
+    }
+
+    // ======================================================
+    // 5. MODULE W6 — STREAMS VIEW
+    // ======================================================
+    function renderStreamsView() {
+      const ids = [...new Set(packets.filter(p => p.streamId !== null).map(p => p.streamId))];
+      const list = document.getElementById('streams-list');
+      if (!ids.length) {
+        list.innerHTML = '<div class="text-xs text-brand-muted p-3 border border-dashed border-brand-border rounded-xl">No TCP streams yet. Inject an HTTP or TLS sequence.</div>';
+        document.getElementById('stream-content').innerHTML = '';
+        return;
+      }
+      if (!ids.includes(selectedStreamId)) selectedStreamId = ids[0];
+      list.innerHTML = ids.map(sid => {
+        const sp = packets.filter(p => p.streamId === sid);
+        const active = sid === selectedStreamId;
+        return `<button type="button" onclick="selectedStreamId=${sid}; renderStreamsView();" class="w-full text-left p-2.5 rounded-xl border transition ${active ? 'bg-brand-blush border-brand-maroon font-bold' : 'bg-white border-brand-border hover:bg-brand-canvas'}">
+          <div class="text-xs font-mono">tcp.stream eq ${sid}</div>
+          <div class="text-[10px] text-brand-muted">${sp.length} packets • ${escapeHtml(sp[sp.length - 1]?.protocol || 'TCP')}</div>
+        </button>`;
+      }).join('');
+
+      const streamPkts = packets.filter(p => p.streamId === selectedStreamId);
+      document.getElementById('stream-header-title').textContent = `tcp.stream eq ${selectedStreamId} (${streamPkts.length} packets)`;
+      document.getElementById('stream-content').innerHTML = streamPkts.map(p => {
+        const color = p.direction === 'client' ? 'text-rose-300' : 'text-sky-300';
+        const label = p.direction === 'client' ? 'CLIENT → SERVER' : 'SERVER → CLIENT';
+        return `<div class="${color}"><span class="text-[10px] opacity-70">[#${p.no} ${label} | ${escapeHtml(p.protocol)} ${escapeHtml(p.flags)}]</span>\n${escapeHtml(p.payload || p.info)}</div>`;
+      }).join('\n');
+    }
+
+    // ======================================================
+    // 6. MODULE W7 — PRACTICE LAB
+    // ======================================================
+    const PRACTICE_TASKS = [
+      { id: 'capture', title: '1. Capture an ARP & DNS Sequence (Module W2)', desc: 'Click "+ ARP Query" or "+ DNS Lookup" in the menu (or run Start Capture) until at least 6 packets are captured.', hint: 'Auto-completes once packets >= 6.' },
+      { id: 'filter_icmp', title: '2. Filter for ICMP Ping Traffic (Module W5)', desc: 'Use the Display Filter bar to show only ICMP packets.', hint: 'Type: icmp', action: "setQuickFilter('icmp'); switchView('capture');" },
+      { id: 'filter_ip', title: '3. Filter by Your Local IP Address (Module W4–W5)', desc: 'Isolate packets belonging to 192.168.10.25 using the ip.addr display filter.', hint: 'Type: ip.addr == 192.168.10.25', action: "setQuickFilter('ip.addr == 192.168.10.25'); switchView('capture');" },
+      { id: 'stream', title: '4. Follow a TCP Stream (Module W6)', desc: 'Select an HTTP or TLS packet in the Packet List and click "Follow TCP Stream".', hint: 'Auto-completes when you open a stream.', action: "injectScenario('handshake'); switchView('streams');" }
+    ];
+
+    function checkPracticeTasks(expr) {
+      if (packets.length >= 6) completedTasks.add('capture');
+      if ((expr || '').toLowerCase().includes('icmp')) completedTasks.add('filter_icmp');
+      if ((expr || '').toLowerCase().includes('ip.addr')) completedTasks.add('filter_ip');
+      renderPracticeView();
+    }
+
+    function renderPracticeView() {
+      if (packets.length >= 6) completedTasks.add('capture');
+      document.getElementById('practice-progress').textContent = `${completedTasks.size} / ${PRACTICE_TASKS.length} Completed`;
+      document.getElementById('practice-tasks-container').innerHTML = PRACTICE_TASKS.map(t => {
+        const done = completedTasks.has(t.id);
+        return `<div class="p-4 rounded-2xl border ${done ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300' : 'bg-brand-canvas border-brand-border'} flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-1 max-w-2xl">
+            <div class="text-sm font-bold flex items-center gap-2">${done ? '✅' : '⬜'} ${escapeHtml(t.title)}</div>
+            <p class="text-xs text-brand-muted">${escapeHtml(t.desc)}</p>
+            <div class="text-[10px] font-mono text-brand-accent">${escapeHtml(t.hint)}</div>
+          </div>
+          ${t.action ? `<button type="button" onclick="${t.action}" class="px-3 py-1.5 rounded-xl bg-brand-maroon text-white text-xs font-bold hover:bg-brand-maroonDark">Try Task →</button>` : ''}
+        </div>`;
+      }).join('');
+    }
+
+    // ======================================================
+    // 7. STATISTICS CHARTS (Chart.js)
+    // ======================================================
+    function renderAnalytics() {
+      if (typeof Chart === 'undefined') return;
+      const isDark = document.documentElement.classList.contains('dark');
+      const tickColor = isDark ? '#cbd5e1' : '#334155';
+      const gridColor = isDark ? '#1e293b' : '#e2e8f0';
+
+      const protoCounts = {}, ipCounts = {};
+      packets.forEach(p => {
+        protoCounts[p.protocol] = (protoCounts[p.protocol] || 0) + 1;
+        ipCounts[p.src] = (ipCounts[p.src] || 0) + 1;
+      });
+
+      const pCtx = document.getElementById('chart-protocol');
+      if (pCtx) {
+        if (protoChart) protoChart.destroy();
+        const keys = Object.keys(protoCounts);
+        const palette = { TCP: '#6366f1', HTTP: '#22c55e', DNS: '#0ea5e9', ICMP: '#d946ef', ARP: '#f59e0b', TLS: '#8b5cf6' };
+        protoChart = new Chart(pCtx, {
+          type: 'doughnut',
+          data: { labels: keys, datasets: [{ data: keys.map(k => protoCounts[k]), backgroundColor: keys.map(k => palette[k] || '#64748b'), borderWidth: 2, borderColor: isDark ? '#131c31' : '#fff' }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: tickColor } } } }
+        });
+      }
+
+      const iCtx = document.getElementById('chart-ips');
+      if (iCtx) {
+        if (ipChart) ipChart.destroy();
+        const sortedIps = Object.entries(ipCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+        ipChart = new Chart(iCtx, {
+          type: 'bar',
+          data: { labels: sortedIps.map(x => x[0]), datasets: [{ data: sortedIps.map(x => x[1]), backgroundColor: isDark ? '#38bdf8' : '#0B132B', borderRadius: 8 }] },
+          options: {
+            responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: tickColor }, grid: { color: gridColor } },
+              y: { beginAtZero: true, ticks: { precision: 0, color: tickColor }, grid: { color: gridColor } }
+            }
+          }
+        });
+      }
+    }
+
+    // ======================================================
+    // 8. NAVIGATION & EXPORTS
+    // ======================================================
+    function switchView(view) {
+      ['capture', 'osi', 'streams', 'practice', 'analytics'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+        const btn = document.getElementById(`nav-${v}-btn`);
+        if (btn) btn.className = v === view
+          ? 'px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 bg-white text-brand-maroon shadow-sm'
+          : 'px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-1.5 text-white/90 hover:bg-white/10';
+        const mb = document.getElementById(`mob-nav-${v}`);
+        if (mb) mb.className = v === view
+          ? 'flex flex-col items-center gap-0.5 py-1 text-brand-maroon font-bold text-[10px]'
+          : 'flex flex-col items-center gap-0.5 py-1 text-brand-muted font-semibold text-[10px]';
+      });
+      if (view === 'osi') renderOsiView();
+      if (view === 'streams') renderStreamsView();
+      if (view === 'practice') renderPracticeView();
+      if (view === 'analytics') renderAnalytics();
+    }
+
+    function openHamburgerMenu() { document.getElementById('hamburger-backdrop').classList.remove('hidden'); document.getElementById('hamburger-drawer').classList.remove('hidden'); }
+    function closeHamburgerMenu() { document.getElementById('hamburger-backdrop').classList.add('hidden'); document.getElementById('hamburger-drawer').classList.add('hidden'); }
+
+    function downloadBlob(content, filename, mime) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+      a.download = filename;
+      a.click();
+      showToast(`Exported ${filename}`, 'success');
+    }
+    function exportCaptureCSV() {
+      const rows = [['No.', 'Time', 'Source', 'Destination', 'Protocol', 'Length', 'Info'], ...packets.map(p => [p.no, p.time, p.src, p.dst, p.protocol, p.length, `"${String(p.info).replace(/"/g, '""')}"`])];
+      downloadBlob(rows.map(r => r.join(',')).join('\n'), 'netshark_capture.csv', 'text/csv');
+    }
+    function exportCaptureJSON() {
+      downloadBlob(JSON.stringify(packets, null, 2), 'netshark_capture.json', 'application/json');
+    }
+
+    // ======================================================
+    // 9. INITIAL BOOTSTRAP (Seed initial packets + render)
+    // ======================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+      injectScenario('arp', true);
+      injectScenario('dns', true);
+      injectScenario('handshake', true);
+      selectPacket(1);
+      renderOsiView();
+      renderPracticeView();
+      switchView('capture');
+    });
+  </script>
+</body>
+</html>
